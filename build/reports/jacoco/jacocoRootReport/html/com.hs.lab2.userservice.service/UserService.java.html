@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.userservice.service</a> &gt; <span class="el_source">UserService.java</span></div><h1>UserService.java</h1><pre class="source lang-java linenums">package com.hs.lab2.userservice.service;
+
+import com.hs.lab2.userservice.entity.User;
+import com.hs.lab2.userservice.exceptions.UserAlreadyExistsException;
+import com.hs.lab2.userservice.exceptions.UserNotFoundException;
+import com.hs.lab2.userservice.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+    private final UserRepository userRepository;
+
+    public Mono&lt;Page&lt;User&gt;&gt; getAllUsers(Pageable pageable) {
+<span class="fc" id="L20">        return Mono.fromCallable(() -&gt; userRepository.findAll(pageable))</span>
+<span class="fc" id="L21">                .subscribeOn(Schedulers.boundedElastic());</span>
+    }
+
+    public Mono&lt;User&gt; addUser(String username, String name, String surname) {
+<span class="fc" id="L25">        return Mono.fromCallable(() -&gt; {</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">            if (userRepository.existsByUsername(username)) {</span>
+<span class="fc" id="L27">                throw new UserAlreadyExistsException(&quot;user with username = &quot; + username + &quot; already exists&quot;);</span>
+            }
+
+<span class="fc" id="L30">            User user = new User();</span>
+<span class="fc" id="L31">            user.setUsername(username);</span>
+<span class="fc" id="L32">            user.setName(name);</span>
+<span class="fc" id="L33">            user.setSurname(surname);</span>
+
+<span class="fc" id="L35">            return userRepository.save(user);</span>
+<span class="fc" id="L36">        }).subscribeOn(Schedulers.boundedElastic());</span>
+    }
+
+    public Mono&lt;User&gt; getUserById(Long id) {
+<span class="fc" id="L40">        return Mono.fromCallable(() -&gt; userRepository.findById(id)</span>
+<span class="fc" id="L41">                        .orElseThrow(() -&gt; new UserNotFoundException(&quot;User with id = &quot; + id + &quot; not found&quot;)))</span>
+
+<span class="fc" id="L43">                .subscribeOn(Schedulers.boundedElastic());</span>
+    }
+
+    public Mono&lt;User&gt; getUserByUsername(String username) {
+<span class="fc" id="L47">        return Mono.fromCallable(() -&gt; userRepository.findByUsername(username)</span>
+<span class="fc" id="L48">                        .orElseThrow(() -&gt; new UserNotFoundException(&quot;User with username = &quot; + username + &quot; not found&quot;)))</span>
+
+<span class="fc" id="L50">                .subscribeOn(Schedulers.boundedElastic());</span>
+    }
+
+    public Mono&lt;Void&gt; deleteUserById(Long id) {
+<span class="fc" id="L54">        return Mono.fromRunnable(() -&gt; {</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                    if (!userRepository.existsById(id))</span>
+<span class="fc" id="L56">                        throw new UserNotFoundException(&quot;User with id = &quot; + id + &quot; not found&quot;);</span>
+<span class="fc" id="L57">                    userRepository.deleteById(id);</span>
+<span class="fc" id="L58">                })</span>
+<span class="fc" id="L59">                .subscribeOn(Schedulers.boundedElastic())</span>
+<span class="fc" id="L60">                .then();</span>
+    }
+
+    public Mono&lt;Page&lt;User&gt;&gt; searchByUsername(String query, Pageable pageable) {
+<span class="fc" id="L64">        return Mono.fromCallable(() -&gt;</span>
+<span class="fc" id="L65">                        userRepository.findByUsernameContainingIgnoreCase(query, pageable)</span>
+                )
+<span class="fc" id="L67">                .subscribeOn(Schedulers.boundedElastic());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

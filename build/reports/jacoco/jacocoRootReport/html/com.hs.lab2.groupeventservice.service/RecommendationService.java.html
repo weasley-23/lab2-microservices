@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecommendationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.groupeventservice.service</a> &gt; <span class="el_source">RecommendationService.java</span></div><h1>RecommendationService.java</h1><pre class="source lang-java linenums">package com.hs.lab2.groupeventservice.service;
+
+import com.hs.lab2.groupeventservice.client.EventClient;
+import com.hs.lab2.groupeventservice.dto.responses.GroupEventDto;
+import com.hs.lab2.groupeventservice.dto.responses.RecommendTimeSlotDto;
+import com.hs.lab2.groupeventservice.dto.responses.TimeInterval;
+import com.hs.lab2.groupeventservice.enums.GroupEventStatus;
+import com.hs.lab2.groupeventservice.exceptions.EventServiceUnavailableException;
+import com.hs.lab2.groupeventservice.exceptions.NoAvailableSlotsException;
+import com.hs.lab2.groupeventservice.mapper.GroupEventMapper;
+import com.hs.lab2.groupeventservice.util.SlotCalculator;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class RecommendationService {
+    private final GroupEventService groupEventService;
+    private final GroupEventMapper groupEventMapper;
+    private final EventClient eventClient;
+    private final GroupEventLoader loader;
+
+    @CircuitBreaker(name = &quot;eventService&quot;, fallbackMethod = &quot;fetchBusyIntervalsFallback&quot;)
+    @Transactional
+    public Flux&lt;RecommendTimeSlotDto&gt; recommendSlots(LocalDate periodStart, LocalDate periodEnd, Duration duration, Long groupEventId) {
+<span class="fc" id="L36">        Mono&lt;List&lt;Long&gt;&gt; participantIdsMono = Mono.fromCallable(</span>
+<span class="fc" id="L37">                () -&gt; loader.loadParticipantIds(groupEventId)).subscribeOn(Schedulers.boundedElastic());</span>
+
+<span class="fc" id="L39">        return participantIdsMono.flatMapMany(participantIds -&gt; fetchBusyIntervals(participantIds, periodStart.toString(), periodEnd.toString()).collectList().flatMapMany(busyIntervals -&gt; {</span>
+<span class="fc" id="L40">            var free = SlotCalculator.findCommonFreeSlots(periodStart, periodEnd, busyIntervals, duration);</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">            if (free.isEmpty()) return Flux.error(new NoAvailableSlotsException(&quot;No free slots available&quot;));</span>
+<span class="fc" id="L42">            return Flux.fromIterable(free.stream().limit(5).toList());</span>
+        }));
+    }
+
+    public Flux&lt;TimeInterval&gt; fetchBusyIntervals(List&lt;Long&gt; participantIds, String start, String end) {
+<span class="fc" id="L47">        return eventClient.getBusyEventsForUsersBetweenDates(participantIds, start, end).map(e -&gt; new TimeInterval(e.date(), e.startTime(), e.endTime()));</span>
+    }
+
+    public Flux&lt;TimeInterval&gt; fetchBusyIntervalsFallback(LocalDate periodStart, LocalDate periodEnd, Duration duration, Long groupEventId, Throwable t) {
+<span class="nc" id="L51">        return Flux.error(new EventServiceUnavailableException(&quot;Event-service unavailable, try later&quot;));</span>
+    }
+
+    @Transactional
+    public Mono&lt;GroupEventDto&gt; bookSlot(Long id, LocalDate date, LocalTime startTime, LocalTime endTime) {
+<span class="fc" id="L56">        return groupEventService.getGroupEventById(id)</span>
+<span class="fc" id="L57">                .flatMap(ge -&gt; {</span>
+<span class="fc" id="L58">                    ge.setDate(date);</span>
+<span class="fc" id="L59">                    ge.setStartTime(startTime);</span>
+<span class="fc" id="L60">                    ge.setEndTime(endTime);</span>
+<span class="fc" id="L61">                    ge.setStatus(GroupEventStatus.CONFIRMED);</span>
+<span class="fc" id="L62">                    return groupEventService.saveGroupEvent(ge);</span>
+                })
+<span class="fc" id="L64">                .map(groupEventMapper::toGroupEventDto);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

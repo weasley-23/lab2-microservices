@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'lab2-microservices'
+
+include 'config-server'
+include 'eureka-server'
+include 'gateway-service'
+include 'user-service'
+include 'event-service'
+include 'group-event-service'

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GroupEventController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.groupeventservice.controller</a> &gt; <span class="el_source">GroupEventController.java</span></div><h1>GroupEventController.java</h1><pre class="source lang-java linenums">package com.hs.lab2.groupeventservice.controller;
+
+import com.hs.lab2.groupeventservice.dto.requests.BookSlotRequest;
+import com.hs.lab2.groupeventservice.dto.requests.CreateGroupEventRequest;
+import com.hs.lab2.groupeventservice.dto.requests.RecommendSlotsRequest;
+import com.hs.lab2.groupeventservice.dto.responses.GroupEventDto;
+import com.hs.lab2.groupeventservice.dto.responses.RecommendTimeSlotDto;
+import com.hs.lab2.groupeventservice.mapper.GroupEventMapper;
+import com.hs.lab2.groupeventservice.service.GroupEventService;
+import com.hs.lab2.groupeventservice.service.RecommendationService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+@RestController
+@RequestMapping(&quot;/api/v1/group-event&quot;)
+@RequiredArgsConstructor
+public class GroupEventController {
+
+    private final GroupEventService groupEventService;
+    private final GroupEventMapper groupEventMapper;
+    private final RecommendationService recommendationService;
+
+    @ResponseStatus(HttpStatus.CREATED)
+    @PostMapping
+    public Mono&lt;GroupEventDto&gt; addGroupEvent(@RequestBody CreateGroupEventRequest request) {
+<span class="fc" id="L31">        return groupEventService.addGroupEvent(</span>
+<span class="fc" id="L32">                        request.name(),</span>
+<span class="fc" id="L33">                        request.description(),</span>
+<span class="fc" id="L34">                        request.participantIds(),</span>
+<span class="fc" id="L35">                        request.ownerId()</span>
+                )
+<span class="fc" id="L37">                .map(groupEventMapper::toGroupEventDto);</span>
+    }
+
+    @GetMapping
+    public Flux&lt;GroupEventDto&gt; getAllGroupEvents() {
+<span class="fc" id="L42">        return groupEventService.getAllGroupEvents()</span>
+<span class="fc" id="L43">                .map(groupEventMapper::toGroupEventDto);</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    public Mono&lt;GroupEventDto&gt; getGroupEventById(@PathVariable @Min(1) Long id) {
+<span class="fc" id="L48">        return groupEventService.getGroupEventById(id)</span>
+<span class="fc" id="L49">                .map(groupEventMapper::toGroupEventDto);</span>
+    }
+
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @DeleteMapping(&quot;/{id}&quot;)
+    public Mono&lt;Void&gt; deleteGroupEventById(@PathVariable @Min(1) Long id) {
+<span class="fc" id="L55">        return groupEventService.deleteGroupEventById(id).then();</span>
+    }
+
+    @PostMapping(&quot;/recommend&quot;)
+    public Flux&lt;RecommendTimeSlotDto&gt; recommendGroupEvents(@RequestBody RecommendSlotsRequest request) {
+<span class="fc" id="L60">        return recommendationService.recommendSlots(</span>
+<span class="fc" id="L61">                request.periodStart(),</span>
+<span class="fc" id="L62">                request.periodEnd(),</span>
+<span class="fc" id="L63">                request.duration(),</span>
+<span class="fc" id="L64">                request.groupEventId()</span>
+        );
+    }
+
+    @ResponseStatus(HttpStatus.OK)
+    @PostMapping(&quot;/book&quot;)
+    public Mono&lt;GroupEventDto&gt; bookGroupEvent(@Valid @RequestBody BookSlotRequest req) {
+<span class="fc" id="L71">        return recommendationService.bookSlot(</span>
+<span class="fc" id="L72">                req.groupEventId(),</span>
+<span class="fc" id="L73">                req.date(),</span>
+<span class="fc" id="L74">                req.startTime(),</span>
+<span class="fc" id="L75">                req.endTime()</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

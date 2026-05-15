@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.eventservice.service</a> &gt; <span class="el_source">EventService.java</span></div><h1>EventService.java</h1><pre class="source lang-java linenums">package com.hs.lab2.eventservice.service;
+
+import com.hs.lab2.eventservice.entity.Event;
+import com.hs.lab2.eventservice.exceptions.EventConflictException;
+import com.hs.lab2.eventservice.exceptions.EventNotFoundException;
+import com.hs.lab2.eventservice.repository.EventRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class EventService {
+    private final EventRepository eventRepository;
+    private final UserClientService userClientService;
+
+    public Flux&lt;Event&gt; getAllEvents() {
+<span class="fc" id="L26">        return eventRepository.findAll();</span>
+    }
+
+    public Mono&lt;Event&gt; addEvent(String name,
+                                String description,
+                                LocalDate date,
+                                LocalTime startTime,
+                                LocalTime endTime,
+                                Long ownerId) {
+<span class="fc bfc" id="L35" title="All 6 branches covered.">        if (endTime.isBefore(startTime) || date.isBefore(LocalDate.now()) || endTime.equals(startTime)) {</span>
+<span class="fc" id="L36">            return Mono.error(new EventConflictException(&quot;Invalid event time&quot;));</span>
+        }
+
+<span class="fc" id="L39">        return userClientService.getUserById(ownerId)</span>
+<span class="fc" id="L40">                .flatMap(user -&gt;</span>
+<span class="fc" id="L41">                        eventRepository.existsByOwnerAndDateAndTimeOverlap(ownerId, date, startTime, endTime)</span>
+<span class="fc" id="L42">                                .flatMap(conflict -&gt; {</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                                    if (conflict)</span>
+<span class="fc" id="L44">                                        return Mono.error(new EventConflictException(&quot;User already has an event at this time&quot;));</span>
+<span class="fc" id="L45">                                    Event event = new Event();</span>
+<span class="fc" id="L46">                                    event.setName(name);</span>
+<span class="fc" id="L47">                                    event.setDescription(description);</span>
+<span class="fc" id="L48">                                    event.setDate(date);</span>
+<span class="fc" id="L49">                                    event.setStartTime(startTime);</span>
+<span class="fc" id="L50">                                    event.setEndTime(endTime);</span>
+<span class="fc" id="L51">                                    event.setOwnerId(ownerId);</span>
+<span class="fc" id="L52">                                    return eventRepository.save(event);</span>
+                                })
+                );
+    }
+
+    public Mono&lt;Event&gt; getEventById(Long id) {
+<span class="fc" id="L58">        return eventRepository.findById(id)</span>
+<span class="fc" id="L59">                .switchIfEmpty(Mono.error(new EventNotFoundException(&quot;Event with id = &quot; + id + &quot; not found&quot;)));</span>
+    }
+
+    public Mono&lt;Void&gt; deleteEventById(Long id) {
+<span class="fc" id="L63">        return eventRepository.findById(id)</span>
+<span class="fc" id="L64">                .switchIfEmpty(Mono.error(new EventNotFoundException(&quot;Event with id = &quot; + id + &quot; not found&quot;)))</span>
+<span class="fc" id="L65">                .flatMap(event -&gt; eventRepository.deleteById(event.getId()));</span>
+    }
+
+    public Flux&lt;Event&gt; getBusyEventsForUsersBetweenDates(List&lt;Long&gt; userIds,
+                                                         LocalDate startDate,
+                                                         LocalDate endDate) {
+<span class="fc" id="L71">        return eventRepository.findBusyEventsForUsersBetweenDates(userIds, startDate, endDate);</span>
+    }
+
+    public Flux&lt;Event&gt; getUserEventsById(Long ownerId, Pageable pageable) {
+<span class="fc" id="L75">        long limit = pageable.getPageSize();</span>
+<span class="fc" id="L76">        long offset = pageable.getOffset();</span>
+
+<span class="fc" id="L78">        return eventRepository.findByOwnerIdPaged(ownerId, limit, offset);</span>
+    }
+
+    public Mono&lt;Page&lt;Event&gt;&gt; getUserEventsPage(Long ownerId, Pageable pageable) {
+<span class="fc" id="L82">        return eventRepository.countByOwnerId(ownerId)</span>
+<span class="fc" id="L83">                .flatMap(total -&gt; eventRepository.findByOwnerIdPaged(ownerId, pageable.getPageSize(), pageable.getOffset())</span>
+<span class="fc" id="L84">                        .collectList()</span>
+<span class="fc" id="L85">                        .map(events -&gt; new PageImpl&lt;&gt;(events, pageable, total))</span>
+                );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

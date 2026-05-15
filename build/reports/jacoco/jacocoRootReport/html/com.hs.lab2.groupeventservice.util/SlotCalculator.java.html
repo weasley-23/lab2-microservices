@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SlotCalculator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.groupeventservice.util</a> &gt; <span class="el_source">SlotCalculator.java</span></div><h1>SlotCalculator.java</h1><pre class="source lang-java linenums">package com.hs.lab2.groupeventservice.util;
+
+
+
+import com.hs.lab2.groupeventservice.dto.responses.TimeInterval;
+import com.hs.lab2.groupeventservice.dto.responses.RecommendTimeSlotDto;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+public final class SlotCalculator {
+
+    private SlotCalculator() {
+    }
+
+    public static List&lt;RecommendTimeSlotDto&gt; findCommonFreeSlots(
+            LocalDate periodStart,
+            LocalDate periodEnd,
+            List&lt;TimeInterval&gt; busyIntervals,
+            Duration minDuration
+    ) {
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        if (periodEnd.isBefore(periodStart)) throw new IllegalArgumentException(&quot;periodEnd &lt; periodStart&quot;);</span>
+
+<span class="fc" id="L27">        List&lt;RecommendTimeSlotDto&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L28">        Map&lt;LocalDate, List&lt;TimeInterval&gt;&gt; byDate = Optional.ofNullable(busyIntervals).orElse(List.of())</span>
+<span class="fc" id="L29">                .stream()</span>
+<span class="fc" id="L30">                .filter(Objects::nonNull)</span>
+<span class="fc" id="L31">                .collect(Collectors.groupingBy(TimeInterval::date));</span>
+
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (LocalDate d = periodStart; !d.isAfter(periodEnd); d = d.plusDays(1)) {</span>
+<span class="fc" id="L34">            List&lt;TimeInterval&gt; dayBusy = merge(byDate.getOrDefault(d, List.of()));</span>
+<span class="fc" id="L35">            LocalTime cursor = LocalTime.MIN;</span>
+
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            for (TimeInterval b : dayBusy) {</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">                if (b.start().isAfter(cursor)) {</span>
+<span class="fc" id="L39">                    Duration gap = Duration.between(cursor, b.start());</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">                    if (!gap.minus(minDuration).isNegative()) {</span>
+<span class="fc" id="L41">                        result.add(new RecommendTimeSlotDto(d, cursor, b.start()));</span>
+                    }
+                }
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">                if (b.end().isAfter(cursor)) cursor = b.end();</span>
+<span class="fc" id="L45">            }</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">            if (cursor.isBefore(LocalTime.MAX)) {</span>
+<span class="fc" id="L47">                Duration gap = Duration.between(cursor, LocalTime.MAX);</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">                if (!gap.minus(minDuration).isNegative()) {</span>
+<span class="fc" id="L49">                    result.add(new RecommendTimeSlotDto(d, cursor, LocalTime.MAX));</span>
+                }
+            }
+        }
+<span class="fc" id="L53">        return result;</span>
+    }
+
+    private static List&lt;TimeInterval&gt; merge(List&lt;TimeInterval&gt; intervals) {
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (intervals.isEmpty()) return List.of();</span>
+<span class="fc" id="L58">        List&lt;TimeInterval&gt; sorted = intervals.stream()</span>
+<span class="fc" id="L59">                .sorted(Comparator.comparing(TimeInterval::start).thenComparing(TimeInterval::end))</span>
+<span class="fc" id="L60">                .toList();</span>
+
+<span class="fc" id="L62">        List&lt;TimeInterval&gt; merged = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L63">        TimeInterval cur = sorted.getFirst();</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        for (int i = 1; i &lt; sorted.size(); i++) {</span>
+<span class="nc" id="L65">            TimeInterval next = sorted.get(i);</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">            if (!next.start().isAfter(cur.end())) {</span>
+<span class="nc" id="L67">                cur = new TimeInterval(cur.date(), cur.start(),</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">                        next.end().isAfter(cur.end()) ? next.end() : cur.end());</span>
+            } else {
+<span class="nc" id="L70">                merged.add(cur);</span>
+<span class="nc" id="L71">                cur = next;</span>
+            }
+        }
+<span class="fc" id="L74">        merged.add(cur);</span>
+<span class="fc" id="L75">        return merged;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GroupEventService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.groupeventservice.service</a> &gt; <span class="el_source">GroupEventService.java</span></div><h1>GroupEventService.java</h1><pre class="source lang-java linenums">package com.hs.lab2.groupeventservice.service;
+
+import com.hs.lab2.groupeventservice.client.UserClient;
+import com.hs.lab2.groupeventservice.dto.responses.UserDto;
+import com.hs.lab2.groupeventservice.entity.GroupEvent;
+import com.hs.lab2.groupeventservice.enums.GroupEventStatus;
+import com.hs.lab2.groupeventservice.exceptions.EventNotFoundException;
+import com.hs.lab2.groupeventservice.exceptions.UserNotFoundException;
+import com.hs.lab2.groupeventservice.exceptions.UserServiceUnavailableException;
+import com.hs.lab2.groupeventservice.repository.GroupEventRepository;
+import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class GroupEventService {
+    private final GroupEventRepository groupEventRepository;
+    private final UserClientService userClientService;
+
+    public Flux&lt;GroupEvent&gt; getAllGroupEvents() {
+<span class="fc" id="L29">        return Mono.fromCallable(groupEventRepository::findAllWithParticipants).subscribeOn(Schedulers.boundedElastic()).flatMapMany(Flux::fromIterable);</span>
+    }
+
+    @Transactional
+    public Mono&lt;GroupEvent&gt; addGroupEvent(String name,
+                                          String description,
+                                          List&lt;Long&gt; participantsIds,
+                                          Long ownerId
+    ) {
+<span class="fc" id="L38">        return userClientService.getUserById(ownerId)</span>
+<span class="fc" id="L39">                .flatMap(owner -&gt;</span>
+<span class="fc" id="L40">                                Flux.fromIterable(participantsIds)</span>
+//                                .flatMap(userClientService::getUserById, 1)
+//                                .map(UserDto::id)
+<span class="fc" id="L43">                                        .collectList()</span>
+<span class="fc" id="L44">                                        .flatMap(participants -&gt;</span>
+<span class="fc" id="L45">                                                Mono.fromCallable(() -&gt; {</span>
+<span class="fc" id="L46">                                                    GroupEvent groupEvent = GroupEvent.builder()</span>
+<span class="fc" id="L47">                                                            .name(name)</span>
+<span class="fc" id="L48">                                                            .description(description)</span>
+<span class="fc" id="L49">                                                            .participantIds(participantsIds)</span>
+<span class="fc" id="L50">                                                            .ownerId(ownerId)</span>
+<span class="fc" id="L51">                                                            .status(GroupEventStatus.PENDING)</span>
+<span class="fc" id="L52">                                                            .build();</span>
+
+<span class="fc" id="L54">                                                    return groupEventRepository.save(groupEvent);</span>
+<span class="fc" id="L55">                                                }).subscribeOn(Schedulers.boundedElastic())</span>
+                                        )
+                );
+    }
+
+    public Mono&lt;GroupEvent&gt; getGroupEventById(Long id) {
+<span class="fc" id="L61">        return Mono.fromCallable(() -&gt; groupEventRepository.findByIdWithParticipants(id).orElseThrow(() -&gt; new EventNotFoundException(&quot;Group event with id = &quot; + id + &quot; not found&quot;)))</span>
+
+<span class="fc" id="L63">                .subscribeOn(Schedulers.boundedElastic());</span>
+    }
+
+    public Mono&lt;Void&gt; deleteGroupEventById(Long id) {
+<span class="fc" id="L67">        return Mono.fromRunnable(() -&gt; {</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            if (!groupEventRepository.existsById(id))</span>
+<span class="fc" id="L69">                throw new EventNotFoundException(&quot;Group event with id = &quot; + id + &quot; not found&quot;);</span>
+<span class="fc" id="L70">            groupEventRepository.deleteById(id);</span>
+<span class="fc" id="L71">        }).subscribeOn(Schedulers.boundedElastic()).then();</span>
+    }
+
+    @Transactional
+    public Mono&lt;GroupEvent&gt; saveGroupEvent(GroupEvent groupEvent) {
+<span class="fc" id="L76">        return Mono.fromCallable(() -&gt; groupEventRepository.save(groupEvent))</span>
+<span class="fc" id="L77">                .subscribeOn(Schedulers.boundedElastic());</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.eventservice.controller</a> &gt; <span class="el_source">EventController.java</span></div><h1>EventController.java</h1><pre class="source lang-java linenums">package com.hs.lab2.eventservice.controller;
+
+import com.hs.lab2.eventservice.dto.requests.CreateEventRequest;
+import com.hs.lab2.eventservice.dto.responses.EventDto;
+import com.hs.lab2.eventservice.entity.Event;
+import com.hs.lab2.eventservice.mapper.EventMapper;
+import com.hs.lab2.eventservice.service.EventService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/api/v1/event&quot;)
+@RequiredArgsConstructor
+public class EventController {
+
+    private final EventService eventService;
+    private final EventMapper eventMapper;
+
+    @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    @PostMapping
+    public Mono&lt;EventDto&gt; addEvent(@Valid @RequestBody CreateEventRequest request) {
+<span class="fc" id="L32">        return eventService.addEvent(</span>
+<span class="fc" id="L33">                        request.name(),</span>
+<span class="fc" id="L34">                        request.description(),</span>
+<span class="fc" id="L35">                        request.date(),</span>
+<span class="fc" id="L36">                        request.startTime(),</span>
+<span class="fc" id="L37">                        request.endTime(),</span>
+<span class="fc" id="L38">                        request.ownerId()</span>
+                )
+<span class="fc" id="L40">                .map(eventMapper::toEventDto);</span>
+    }
+
+    @GetMapping
+    public Flux&lt;EventDto&gt; getAllEvents() {
+<span class="fc" id="L45">        return eventService.getAllEvents()</span>
+<span class="fc" id="L46">                .map(eventMapper::toEventDto);</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    public Mono&lt;EventDto&gt; getEventById(@PathVariable @Min(1) Long id) {
+<span class="fc" id="L51">        return eventService.getEventById(id)</span>
+<span class="fc" id="L52">                .map(eventMapper::toEventDto);</span>
+    }
+
+    @GetMapping(&quot;/owner/{id}&quot;)
+    public Flux&lt;Event&gt; getUserEvents(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+            @RequestParam(defaultValue = &quot;10&quot;) int size
+    ) {
+<span class="fc" id="L61">        Pageable pageable = PageRequest.of(page, size);</span>
+<span class="fc" id="L62">        return eventService.getUserEventsById(id, pageable);</span>
+    }
+
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    @DeleteMapping(&quot;/{id}&quot;)
+    public Mono&lt;Void&gt; deleteEventById(@PathVariable @Min(1) Long id) {
+<span class="fc" id="L68">        return eventService.deleteEventById(id).then();</span>
+    }
+
+    @GetMapping(&quot;/busy&quot;)
+    public Flux&lt;EventDto&gt; getBusyEventsForUsersBetweenDates(
+            @RequestParam List&lt;Long&gt; userIds,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+<span class="fc" id="L77">        return eventService.getBusyEventsForUsersBetweenDates(userIds, startDate, endDate)</span>
+<span class="fc" id="L78">                .map(eventMapper::toEventDto);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserClientService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">lab2-microservices</a> &gt; <a href="index.source.html" class="el_package">com.hs.lab2.eventservice.service</a> &gt; <span class="el_source">UserClientService.java</span></div><h1>UserClientService.java</h1><pre class="source lang-java linenums">package com.hs.lab2.eventservice.service;
+
+import com.hs.lab2.eventservice.client.UserClient;
+import com.hs.lab2.eventservice.dto.responses.UserDto;
+import com.hs.lab2.eventservice.exceptions.UserServiceUnavailableException;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+@Service
+@RequiredArgsConstructor
+public class UserClientService {
+    private final UserClient userClient;
+
+    @CircuitBreaker(name = &quot;userService&quot;, fallbackMethod = &quot;userFallback&quot;)
+    public Mono&lt;UserDto&gt; getUserById(Long ownerId) {
+<span class="fc" id="L18">        return userClient.getUserById(ownerId);</span>
+    }
+
+    public Mono&lt;UserDto&gt; userFallback(Long ownerId, Throwable t) {
+<span class="nc" id="L22">        return Mono.error(new UserServiceUnavailableException(&quot;User-service unavailable, try later&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
